@@ -48,8 +48,10 @@ flag-similarity/
 ├── requirements.txt
 ├── app.py
 ├── flagquiz/{flags,similarity,question}.py
-├── data/flags.json          # 50ヶ国
-├── static/flags/{code}.png  # gosquared/flags からベンダリング（LICENSE-flags.txt同梱）
+├── data/flags.json          # 255ヶ国・地域（2026-07-21に50→255へ拡張）
+├── static/flags/{code}.png  # ビルド成果物。gitには含めず、生成スクリプトで都度生成（LICENSE-flags.txtのみ同梱）
+├── static/flags-svg/{code}.svg  # 生成元のSVGソース（255ヶ国・地域分をベンダリング、コミット対象）
+├── scripts/generate_flag_pngs.py  # SVG→PNG生成スクリプト（ローカルは手動実行、本番はDockerビルド時に自動実行）
 ├── templates/{base,quiz,result}.html
 └── tests/test_{flags,similarity,question,app}.py
 ```
@@ -59,7 +61,57 @@ MVPのコア機能（4択クイズ＋pHash類似度による難易度調整）�
 ## 今後の論点（未着手）
 
 - スコア記録・複数モード等のMVP後の拡張（意図的にスコープ外としていた範囲）
-- 対象国を約50ヶ国から広げる場合のデータ拡充方針
+- ~~対象国を約50ヶ国から広げる場合のデータ拡充方針~~ → 2026-07-21に255ヶ国（`hampusborgos/country-flags`のSVGソース全件）へ拡張済み（詳細は下記「国旗データを255ヶ国へ拡張」参照）
+- **`tests/test_app.py::test_session_cookie_does_not_expose_plaintext_answer` の既知のflakiness（2026-07-21発見、未対応）**: このテストは`session_transaction()`で読んだ復号済み`correct_code`（2文字の国コード、例: `th`）が`Set-Cookie`ヘッダの文字列に含まれていないことをアサートしている。Fernet暗号化済みトークンはBase64文字列であり、ランダムに選ばれた2文字の国コードがその中に**偶然部分文字列として出現する**ことが確率的に起こりうる（実際に`th`が`HttpOnly`等クッキー属性部分と偶然一致し失敗するケースを確認）。手元で5回連続実行したところ1回失敗した。セキュリティ上の実害はない（本物の漏洩ではなく偶然の文字列一致によるテストの誤検知）が、CIがランダムにflakyになる問題として残っている。対応案は次回検討: (a) 判定対象を`correct_code`の生文字列一致ではなく「JSONとして`correct_code`キーの値が平文で読めないこと」等より厳密な条件にする、(b) 2文字程度の短い文字列の部分一致チェックをやめ、Fernetトークン自体を含む別の判定方法にする、等
+
+## 国旗画像の高解像度化・実アスペクト比表示への変更（2026-07-21）
+
+**背景**: 国旗画像が64×64pxの正方形アイコンで、240×240pxのCSS boxに約3.75倍に引き伸ばして表示していたため「解像度が低く雑に見える」問題があった。調査の結果、当時の画像ソース`gosquared/flags`はそもそも64pxが提供最大サイズ（16/24/32/48/64pxのみ）で、同ソースからの解像度向上は不可能と判明。加えてマルチプラットフォーム（PC・スマホ）表示の観点で`viewport` metaタグが無い問題（P2-5として既知）も併せて解消したいという要望があった。
+
+**決定**:
+- 画像ソースを`gosquared/flags`（PNG、64px上限）から`hampusborgos/country-flags`（Public Domain、SVGベース、Wikimedia Commons由来、255ヶ国収録）へ切替。`static/flags-svg/*.svg`として255ヶ国分を一括ベンダリング（将来の対象国拡張に備え、未使用分も含め先にベンダリングしておく方針）
+- `scripts/generate_flag_pngs.py`（新規）でSVGを`cairosvg`によりPNG化（横幅800px固定、高さは実アスペクト比に応じ自動）。~~`static/flags/{code}.png`は現在`data/flags.json`に載っている50ヶ国分のみ生成・コミット（未使用分でリポジトリ/Dockerイメージを肥大化させないため）。~~ → 後の「国旗データを255ヶ国へ拡張」で255ヶ国分に、さらに「SVG/PNGの二重管理を解消」でPNG自体を非コミット（都度生成）に変更済み。国を追加する際は「SVGは既にある→`data/flags.json`にコード追加→スクリプト再実行でPNG生成」だけで済む点は変わらない
+- `cairosvg`は`pyproject.toml`の`[dependency-groups] dev`に追加（本番Dockerイメージは`uv sync --frozen --no-dev`のため影響なし）。devcontainer側は`libcairo2`（cairosvgのランタイム依存）が必要
+- 表示は正方形box（`width/height: 240px` + `object-fit: contain`）をやめ、実物の国旗のアスペクト比をそのまま活かす表示に変更（`templates/base.html`の`.flag-image`を`max-width: min(320px, 90vw); width: 100%; height: auto;`に変更）。ユーザーへのヒアリングで「実物の縦横比に変更」を確認済み
+- 同じタイミングで`<meta name="viewport" content="width=device-width, initial-scale=1">`を追加し、P2-5（モバイル表示未最適化）を解消
+- pHash計算（`flagquiz/similarity.py`）は画像パス・拡張子とも変更不要（`imagehash.phash`が内部で32×32に縮小するため入力解像度に非依存）。50ヶ国分を同時に新ソースへ差し替えたため類似度の相対関係は変わりうるが、`pytest`実行で`test_similarity.py`が引き続きグリーンであることを確認済み
+- 生成後のPNG合計サイズは約650KB（50ヶ国、旧: 約208KB）で、Dockerイメージへの影響は軽微と判断
+
+**確認済み**: `pytest`・`ruff check .`はグリーン（既知の無関係なflaky test `test_session_cookie_does_not_expose_plaintext_answer`を除く。ランダムに選ばれる2文字の国コードがFernet暗号化済みトークンの中に偶然部分一致することがある既存の問題で、今回の変更とは無関係）。ローカルで`flask run`起動・curlでの画像取得・CSS反映を確認済み（ブラウザでの目視確認はユーザーが別途実施予定）
+
+## 国旗データを255ヶ国へ拡張（2026-07-21）
+
+**背景**: 上記の画像高解像度化に伴い`static/flags-svg/`へ`hampusborgos/country-flags`の全255ヶ国・地域分のSVGをベンダリング済みだったため、`data/flags.json`（当時50ヶ国）もこれに合わせて拡張したいという要望があった。
+
+**決定**:
+- `data/flags.json`を255件に拡張。既存50件の`name_ja`/`name_en`はそのまま維持し、残り205件を新規追加。英語名の元データは`hampusborgos/country-flags`の`countries.json`（ISO 3166コード→英語名マッピング）を参照しつつ、ISO公式の長い正式名称（例: `Korea, Democratic People's Republic of`）ではなく、既存50件のスタイルに合わせた一般的な通称（例: 北朝鮮/North Korea）に変換。日本語名は標準的な通称表記で用意
+- 255件には国連加盟国以外の地域・属領（香港・マカオ・台湾・プエルトリコ・イギリスの構成国`gb-eng`/`gb-sct`/`gb-nir`/`gb-wls`、南極・ヨーロッパ連合(`eu`)等）も含まれる。「255ヶ国全部に拡張」を明示的に選んだユーザーの意図に沿い、絞り込みは行っていない
+- `scripts/generate_flag_pngs.py`を引数なしで再実行し、255ヶ国分すべての`static/flags/*.png`を生成。生成後の合計サイズは約5.1MB（`static/flags-svg/`は約4.1MB）で、Dockerイメージへの影響は許容範囲と判断
+- `tests/test_flags.py`の`test_load_flags_returns_all_entries`を`assert len(flags) == 255`に更新
+- `flagquiz/question.py`の誤答選択肢選定アルゴリズム（`hard`=上位0-2位/`normal`=上位3-14位/`easy`=15位以降）は国数に依存しないランクベースのロジックのため無修正で動作（候補プールが大きくなるほど余裕は増す方向であり、懸念なし）
+
+**確認済み**: `pytest`（16件）・`ruff check .`はグリーン
+
+### 本番反映時に判明した問題: コールドスタートの連続タイムアウト（2026-07-21）
+
+255ヶ国拡張版のイメージをビルド・ECR push・`aws lambda update-function-code`で本番反映したところ、コールドスタート時に**複数回連続で500エラー（Task timed out）**が発生することが判明した。CloudWatch Logsで確認したところ、`INIT_REPORT`の時点で起動処理（255枚の国旗読み込み＋pHash再計算）自体が10秒の関数タイムアウトを超過しており（`Status: timeout`）、gunicornワーカーが再起動を繰り返した末に3回目でようやく200が返る状態だった。
+
+これは既知リスク「P3 #7: コールドスタート時のpHash再計算」（50ヶ国前提で「様子見で良い」としていたもの）が、国数5倍化によって「初回だけ遅い」から「実際に複数回500を返す」という実害のあるレベルに悪化したものと判断。
+
+**対応**: `infra/lambda.tf`の`timeout`を10→30秒、`memory_size`を512→1024MBに引き上げ（Lambdaはメモリ量に比例してCPU割り当ても増えるため、pHash計算自体の高速化も期待）。ユーザーが手動で`terraform apply`を実施し反映。反映後、コールドスタート込みの初回リクエストが6.9秒で200を返し、以降は0.1秒未満で安定することを確認済み（CloudWatch Logsにもエラー・タイムアウトなし）。
+
+**今後の論点**: 上記は応急対応（リソース増強）であり、根本的には「起動のたびに255枚全てのpHashを再計算する」設計自体のコストが増え続ける点は変わらない。国数をさらに増やす場合は、事前計算済みハッシュ値をJSON等で同梱してアプリ起動時の計算をスキップする、といった見直しが将来的に必要になる可能性がある。
+
+## SVG/PNGの二重管理を解消（2026-07-21）
+
+**背景**: `static/flags-svg/*.svg`（生成元）と`static/flags/*.png`（生成物）の両方をgit管理・コミットする運用だと、同じ国旗データを二重に持つことになりリポジトリサイズも無駄に肥大化する。「PNGはビルド成果物として扱い、コミットしない」方針に変更したいという要望があった。
+
+**決定**:
+- `static/flags/*.png`を`.gitignore`に追加し、git管理対象から除外（`git rm --cached`済み。ファイル自体はローカルには残る）。`static/flags-svg/*.svg`（生成元）と`static/flags/LICENSE-flags.txt`は引き続きコミット対象
+- ローカル検証時: 従来通り`uv run python scripts/generate_flag_pngs.py`を手動実行してPNGを生成する（`data/flags.json`やベンダリング済みSVGを更新した際は再実行が必要）
+- 本番稼働環境（Lambda＆Dockerコンテナ）: `Dockerfile`をマルチステージビルドに変更。`flag-builder`ステージ（python:3.12-slim + libcairo2 + `uv sync --frozen`でcairosvgを含めてインストール）でSVGからPNGを生成し、ランタイムステージ（`uv sync --frozen --no-dev`）には生成済みPNGのみを`COPY --from=flag-builder`でコピーする。cairosvg/libcairo2はビルド時専用でランタイムイメージには含まれない
+- CI（`.github/workflows/ci.yml`）にも`libcairo2`インストール＋PNG生成ステップを追加。PNGがコミットされなくなったため、`tests/test_flags.py`等のテストがPNGの存在を前提にできるよう、pytest実行前に生成する必要があるため
+- ゼロから（SVGのみの状態から）`scripts/generate_flag_pngs.py`を再実行して255枚のPNGが生成され、`pytest`が通ることをローカルで確認済み。Dockerイメージのbuild自体はdevcontainerに`docker`コマンドが無く検証できないため、ホスト側での確認が必要
 
 ## 開発環境（隔離・権限制御）
 
