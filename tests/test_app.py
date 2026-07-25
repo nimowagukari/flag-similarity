@@ -50,5 +50,8 @@ def test_session_cookie_does_not_expose_plaintext_answer(client):
         correct_code = FERNET.decrypt(sess["correct_token"].encode()).decode()
 
     set_cookie = resp.headers.get("Set-Cookie", "")
-    assert correct_code not in set_cookie
-    assert "correct_code" not in set_cookie
+    # HttpOnly/Path/SameSite等のCookie属性名には無関係の2文字が偶然含まれうる
+    # (例: "th"は"Path"の部分文字列)ため、Cookieの値部分のみを比較対象にする
+    cookie_value = set_cookie.split(";", 1)[0].split("=", 1)[1]
+    assert correct_code not in cookie_value
+    assert "correct_code" not in cookie_value

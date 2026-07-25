@@ -48,7 +48,7 @@ flag-similarity/
 ├── requirements.txt
 ├── app.py
 ├── flagquiz/{flags,similarity,question}.py
-├── data/flags.json          # 255ヶ国・地域（2026-07-21に50→255へ拡張）
+├── data/flags.json          # 255ヶ国・地域（2026-07-25に50→255へ拡張）
 ├── static/flags/{code}.png  # ビルド成果物。gitには含めず、生成スクリプトで都度生成（LICENSE-flags.txtのみ同梱）
 ├── static/flags-svg/{code}.svg  # 生成元のSVGソース（255ヶ国・地域分をベンダリング、コミット対象）
 ├── scripts/generate_flag_pngs.py  # SVG→PNG生成スクリプト（ローカルは手動実行、本番はDockerビルド時に自動実行）
@@ -61,10 +61,10 @@ MVPのコア機能（4択クイズ＋pHash類似度による難易度調整）�
 ## 今後の論点（未着手）
 
 - スコア記録・複数モード等のMVP後の拡張（意図的にスコープ外としていた範囲）
-- ~~対象国を約50ヶ国から広げる場合のデータ拡充方針~~ → 2026-07-21に255ヶ国（`hampusborgos/country-flags`のSVGソース全件）へ拡張済み（詳細は下記「国旗データを255ヶ国へ拡張」参照）
-- **`tests/test_app.py::test_session_cookie_does_not_expose_plaintext_answer` の既知のflakiness（2026-07-21発見、未対応）**: このテストは`session_transaction()`で読んだ復号済み`correct_code`（2文字の国コード、例: `th`）が`Set-Cookie`ヘッダの文字列に含まれていないことをアサートしている。Fernet暗号化済みトークンはBase64文字列であり、ランダムに選ばれた2文字の国コードがその中に**偶然部分文字列として出現する**ことが確率的に起こりうる（実際に`th`が`HttpOnly`等クッキー属性部分と偶然一致し失敗するケースを確認）。手元で5回連続実行したところ1回失敗した。セキュリティ上の実害はない（本物の漏洩ではなく偶然の文字列一致によるテストの誤検知）が、CIがランダムにflakyになる問題として残っている。対応案は次回検討: (a) 判定対象を`correct_code`の生文字列一致ではなく「JSONとして`correct_code`キーの値が平文で読めないこと」等より厳密な条件にする、(b) 2文字程度の短い文字列の部分一致チェックをやめ、Fernetトークン自体を含む別の判定方法にする、等
+- ~~対象国を約50ヶ国から広げる場合のデータ拡充方針~~ → 2026-07-25に255ヶ国（`hampusborgos/country-flags`のSVGソース全件）へ拡張済み（詳細は下記「国旗データを255ヶ国へ拡張」参照）
+- ~~`tests/test_app.py::test_session_cookie_does_not_expose_plaintext_answer` の既知のflakiness（2026-07-25発見）~~ → 2026-07-25に修正済み（詳細は下記「セッションCookieテストのflakinessを修正」参照）
 
-## 国旗画像の高解像度化・実アスペクト比表示への変更（2026-07-21）
+## 国旗画像の高解像度化・実アスペクト比表示への変更（2026-07-25）
 
 **背景**: 国旗画像が64×64pxの正方形アイコンで、240×240pxのCSS boxに約3.75倍に引き伸ばして表示していたため「解像度が低く雑に見える」問題があった。調査の結果、当時の画像ソース`gosquared/flags`はそもそも64pxが提供最大サイズ（16/24/32/48/64pxのみ）で、同ソースからの解像度向上は不可能と判明。加えてマルチプラットフォーム（PC・スマホ）表示の観点で`viewport` metaタグが無い問題（P2-5として既知）も併せて解消したいという要望があった。
 
@@ -79,7 +79,7 @@ MVPのコア機能（4択クイズ＋pHash類似度による難易度調整）�
 
 **確認済み**: `pytest`・`ruff check .`はグリーン（既知の無関係なflaky test `test_session_cookie_does_not_expose_plaintext_answer`を除く。ランダムに選ばれる2文字の国コードがFernet暗号化済みトークンの中に偶然部分一致することがある既存の問題で、今回の変更とは無関係）。ローカルで`flask run`起動・curlでの画像取得・CSS反映を確認済み（ブラウザでの目視確認はユーザーが別途実施予定）
 
-## 国旗データを255ヶ国へ拡張（2026-07-21）
+## 国旗データを255ヶ国へ拡張（2026-07-25）
 
 **背景**: 上記の画像高解像度化に伴い`static/flags-svg/`へ`hampusborgos/country-flags`の全255ヶ国・地域分のSVGをベンダリング済みだったため、`data/flags.json`（当時50ヶ国）もこれに合わせて拡張したいという要望があった。
 
@@ -92,7 +92,7 @@ MVPのコア機能（4択クイズ＋pHash類似度による難易度調整）�
 
 **確認済み**: `pytest`（16件）・`ruff check .`はグリーン
 
-### 本番反映時に判明した問題: コールドスタートの連続タイムアウト（2026-07-21）
+### 本番反映時に判明した問題: コールドスタートの連続タイムアウト（2026-07-25）
 
 255ヶ国拡張版のイメージをビルド・ECR push・`aws lambda update-function-code`で本番反映したところ、コールドスタート時に**複数回連続で500エラー（Task timed out）**が発生することが判明した。CloudWatch Logsで確認したところ、`INIT_REPORT`の時点で起動処理（255枚の国旗読み込み＋pHash再計算）自体が10秒の関数タイムアウトを超過しており（`Status: timeout`）、gunicornワーカーが再起動を繰り返した末に3回目でようやく200が返る状態だった。
 
@@ -102,7 +102,7 @@ MVPのコア機能（4択クイズ＋pHash類似度による難易度調整）�
 
 **今後の論点**: 上記は応急対応（リソース増強）であり、根本的には「起動のたびに255枚全てのpHashを再計算する」設計自体のコストが増え続ける点は変わらない。国数をさらに増やす場合は、事前計算済みハッシュ値をJSON等で同梱してアプリ起動時の計算をスキップする、といった見直しが将来的に必要になる可能性がある。
 
-## SVG/PNGの二重管理を解消（2026-07-21）
+## SVG/PNGの二重管理を解消（2026-07-25）
 
 **背景**: `static/flags-svg/*.svg`（生成元）と`static/flags/*.png`（生成物）の両方をgit管理・コミットする運用だと、同じ国旗データを二重に持つことになりリポジトリサイズも無駄に肥大化する。「PNGはビルド成果物として扱い、コミットしない」方針に変更したいという要望があった。
 
@@ -112,6 +112,18 @@ MVPのコア機能（4択クイズ＋pHash類似度による難易度調整）�
 - 本番稼働環境（Lambda＆Dockerコンテナ）: `Dockerfile`をマルチステージビルドに変更。`flag-builder`ステージ（python:3.12-slim + libcairo2 + `uv sync --frozen`でcairosvgを含めてインストール）でSVGからPNGを生成し、ランタイムステージ（`uv sync --frozen --no-dev`）には生成済みPNGのみを`COPY --from=flag-builder`でコピーする。cairosvg/libcairo2はビルド時専用でランタイムイメージには含まれない
 - CI（`.github/workflows/ci.yml`）にも`libcairo2`インストール＋PNG生成ステップを追加。PNGがコミットされなくなったため、`tests/test_flags.py`等のテストがPNGの存在を前提にできるよう、pytest実行前に生成する必要があるため
 - ゼロから（SVGのみの状態から）`scripts/generate_flag_pngs.py`を再実行して255枚のPNGが生成され、`pytest`が通ることをローカルで確認済み。Dockerイメージのbuild自体はdevcontainerに`docker`コマンドが無く検証できないため、ホスト側での確認が必要
+
+### 本番反映時に判明した問題: Dockerビルドの失敗（2026-07-25）
+
+ホスト側で実際に`docker build`したところ、`flag-builder`ステージの`RUN uv run python scripts/generate_flag_pngs.py`が`FileNotFoundError: [Errno 2] No such file or directory: '/build/static/flags/jp.png'`で失敗した。原因は、スクリプトがPNG出力先`static/flags/`ディレクトリが既に存在する前提で書かれていたこと。ローカル/CIでは`LICENSE-flags.txt`がgit管理されておりチェックアウト時にディレクトリが自然に存在するため気づかれなかったが、Dockerの`flag-builder`ステージは`static/flags-svg/`と`scripts/`のみをCOPYしており`static/flags/`自体をCOPYしていないため、ディレクトリが存在しなかった。
+
+**対応**: `scripts/generate_flag_pngs.py`の`main()`冒頭で`PNG_DIR.mkdir(parents=True, exist_ok=True)`を実行し、出力先ディレクトリが無い状態でも動くように修正。ローカルで`static/flags/`ディレクトリごと退避した状態から再実行し解消を確認、ホスト側での`docker build`成功も確認済み。
+
+## セッションCookieテストのflakinessを修正（2026-07-25）
+
+**背景**: `tests/test_app.py::test_session_cookie_does_not_expose_plaintext_answer`が確率的に失敗する既知の問題があった（上記「今後の論点」に記載していたもの）。原因を調査したところ、テストがランダムに選ばれた2文字の国コード（`correct_code`）を`Set-Cookie`ヘッダ**全体**の文字列に対して`not in`チェックしていたため、Cookie属性名（`HttpOnly`/`Path`/`SameSite`等）自体にたまたま含まれる2文字と偶然一致していた（例: `th`はCookie属性`Path`の部分文字列`t`+`h`と一致）。暗号化トークンからの実際の漏洩ではなく、テストの比較対象が広すぎたことが根本原因と判明。
+
+**対応**: `Set-Cookie`ヘッダ全体ではなく、`session=`以降の**Cookie値部分のみ**を抽出して比較するように修正（`set_cookie.split(";", 1)[0].split("=", 1)[1]`）。Cookie属性名との偶然の部分一致を排除できるため、ローカルで30回連続実行して全て成功することを確認済み（修正前は5回に1回程度の頻度で失敗していた）。`pytest`（16件）・`ruff check .`はグリーン。
 
 ## 開発環境（隔離・権限制御）
 
