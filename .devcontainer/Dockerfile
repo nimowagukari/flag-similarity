@@ -3,6 +3,7 @@ FROM python:3.12-slim
 # git, ca-certificates, curl: 依存取得・Claude Codeインストールに必要
 # gh: GitHub CLI（PR操作等）, tmux: 長時間ジョブ・複数ペイン作業用
 # jq: JSON整形・各種API応答のパース用
+# libcairo2: cairosvg（scripts/generate_flag_pngs.pyでのSVG→PNG変換）のランタイム依存
 RUN apt-get update && apt-get install -y --no-install-recommends \
     sudo \
     git \
@@ -11,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gh \
     tmux \
     jq \
+    libcairo2 \
     && rm -rf /var/lib/apt/lists/*
 
 # devcontainer標準のnon-rootユーザー

@@ -13,6 +13,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "cairosvg>=2.9.0",
     "pytest",
     "ruff",
 ]

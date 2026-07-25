@@ -2,10 +2,11 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>国旗当てクイズ</title>
   <style>
     body { font-family: sans-serif; max-width: 480px; margin: 40px auto; text-align: center; }
-    .flag-image { width: 240px; height: 240px; object-fit: contain; border: 1px solid #ccc; }
+    .flag-image { display: block; max-width: min(320px, 90vw); width: 100%; height: auto; margin: 0 auto; border: 1px solid #ccc; }
     .choices button { display: block; width: 100%; margin: 8px 0; padding: 10px; font-size: 1rem; }
     .difficulty-nav a { margin: 0 6px; }
     .difficulty-nav a.current { font-weight: bold; text-decoration: none; }
