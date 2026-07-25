@@ -20,8 +20,8 @@ resource "aws_lambda_function" "app" {
   image_uri     = "${aws_ecr_repository.app.repository_url}:bootstrap"
   architectures = ["arm64"]
 
-  memory_size                    = 512
-  timeout                        = 10
+  memory_size                    = 1024
+  timeout                        = 30
   reserved_concurrent_executions = 5
 
   environment {
