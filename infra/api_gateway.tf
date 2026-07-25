@@ -26,6 +26,13 @@ resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.app.id
   name        = "$default"
   auto_deploy = true
+
+  # 宣伝等による大量アクセス時のコスト爆発を防ぐためのレート制限。
+  # burst(20)はLambda側のreserved_concurrent_executionsと揃えている(lambda.tf参照)。
+  default_route_settings {
+    throttling_rate_limit  = 10
+    throttling_burst_limit = 20
+  }
 }
 
 resource "aws_lambda_permission" "apigateway" {

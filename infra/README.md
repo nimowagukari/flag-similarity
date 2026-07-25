@@ -92,6 +92,7 @@ terraform output github_actions_deploy_role_arn  # deploy.yml の role-to-assume
 ## 注意事項
 
 - **GitHub OIDCプロバイダはこのTerraformの管理対象外**: 「前提条件」節の通り、作成済みのプロバイダのARNを`github_oidc_provider_arn`変数で渡す方式にしている（AWSアカウント内で1つしか作成できないため、他stackとの衝突を避ける目的）。
-- **Reserved Concurrency**: `lambda.tf`に`reserved_concurrent_executions = 5`とハードコードしている。これがアプリ全体の同時実行数上限＝コスト上限。アクセス増に応じて値を編集する。
+- **Reserved Concurrency**: `lambda.tf`に`reserved_concurrent_executions = 20`とハードコードしている。これがアプリ全体の同時実行数上限＝コスト上限。API Gatewayのthrottling_burst_limit（`api_gateway.tf`、現在20）と揃えているため、両方を変更する場合はセットで見直す。
+- **API Gatewayのレート制限**: `api_gateway.tf`の`aws_apigatewayv2_stage.default.default_route_settings`で`throttling_rate_limit = 10` / `throttling_burst_limit = 20`を設定済み。宣伝等による大量アクセス時のコスト爆発を防ぐための予防的コントロール。
 - **監視・通知は未実装**: CloudWatch Alarm・SNS通知・AWS Budgetは今回のスコープ外。リリース後に必要になった時点で追加する。
 - **カスタムドメインは任意**: `domain_name`が空文字の間はACM証明書・Route53レコードは一切作成されない。ドメイン取得後に`domain_name`/`route53_zone_id`をセットして再applyすれば有効になる。
