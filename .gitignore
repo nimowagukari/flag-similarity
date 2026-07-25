@@ -14,6 +14,11 @@ infra/*.tfvars
 infra/backend.hcl
 # .terraform.lock.hcl はプロバイダバージョン固定のため committed 対象（除外しない）
 
+# 国旗PNGは static/flags-svg/*.svg から scripts/generate_flag_pngs.py で生成する。
+# SVGと二重管理・リポジトリ肥大化を避けるためコミット対象外とする
+# (ローカルでは手動生成、本番はDockerイメージのbuild時に生成)
+static/flags/*.png
+
 # misc
 .env
 .DS_Store
