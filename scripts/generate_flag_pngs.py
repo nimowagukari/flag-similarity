@@ -35,6 +35,7 @@ def generate(code: str) -> None:
 
 
 def main() -> None:
+    PNG_DIR.mkdir(parents=True, exist_ok=True)
     codes = sys.argv[1:] or codes_from_flags_json()
     for code in codes:
         generate(code)
