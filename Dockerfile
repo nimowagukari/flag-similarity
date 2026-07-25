@@ -1,5 +1,6 @@
-# --- flag-builder: static/flags-svg/*.svg から static/flags/*.png を生成するだけのステージ。
-# cairosvg/libcairo2はこのステージだけで使い、ランタイムイメージには含めない。
+# --- flag-builder: static/flags-svg/*.svg から static/flags/*.png と
+# data/flag_hashes.json (pHash事前計算値) を生成するだけのステージ。
+# cairosvg/libcairo2/imagehashはこのステージだけで使い、ランタイムイメージには含めない。
 FROM python:3.12-slim AS flag-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends libcairo2 \
@@ -15,6 +16,7 @@ COPY data/ ./data/
 COPY static/flags-svg/ ./static/flags-svg/
 COPY scripts/ ./scripts/
 RUN uv run python scripts/generate_flag_pngs.py
+RUN uv run python scripts/generate_flag_hashes.py
 
 # --- ランタイムイメージ本体 ---
 FROM python:3.12-slim
@@ -35,10 +37,11 @@ RUN uv sync --frozen --no-dev
 
 COPY app.py .
 COPY flagquiz/ ./flagquiz/
-COPY data/ ./data/
+COPY data/flags.json ./data/flags.json
 COPY templates/ ./templates/
 COPY static/flags/LICENSE-flags.txt ./static/flags/LICENSE-flags.txt
 COPY --from=flag-builder /build/static/flags/ ./static/flags/
+COPY --from=flag-builder /build/data/flag_hashes.json ./data/flag_hashes.json
 
 ENV PATH="/var/task/.venv/bin:${PATH}"
 ENV PORT=8080

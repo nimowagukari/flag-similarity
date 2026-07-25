@@ -20,7 +20,7 @@ resource "aws_lambda_function" "app" {
   image_uri     = "${aws_ecr_repository.app.repository_url}:bootstrap"
   architectures = ["arm64"]
 
-  memory_size = 1024
+  memory_size = 512
   timeout     = 30
   # API Gatewayのthrottling_burst_limit(api_gateway.tf)と揃え、GW側のバーストを
   # 通過したリクエストがLambda側の同時実行数不足でさらに429/5xxにならないようにする。

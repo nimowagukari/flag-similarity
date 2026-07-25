@@ -19,6 +19,10 @@ infra/backend.hcl
 # (ローカルでは手動生成、本番はDockerイメージのbuild時に生成)
 static/flags/*.png
 
+# pHashも同様にPNGからの生成物であり、元データ(PNG)との二重管理を避けるため
+# コミット対象外とする(ローカルでは手動生成、本番はDockerイメージのbuild時に生成)
+data/flag_hashes.json
+
 # misc
 .env
 .DS_Store

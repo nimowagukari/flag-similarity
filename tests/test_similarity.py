@@ -1,5 +1,5 @@
 from flagquiz.flags import load_flags
-from flagquiz.similarity import compute_hashes, distance, ranked_by_similarity
+from flagquiz.similarity import compute_hashes, distance, load_hashes, ranked_by_similarity
 
 
 def test_distance_between_identical_image_is_zero():
@@ -23,3 +23,11 @@ def test_ranked_by_similarity_excludes_self_and_covers_all_others():
     assert "jp" not in ranked
     assert len(ranked) == len(flags) - 1
     assert set(ranked) == {f.code for f in flags if f.code != "jp"}
+
+
+def test_precomputed_hashes_are_not_stale():
+    # data/flag_hashes.json はアプリ起動時の再計算を避けるための事前計算済みデータ。
+    # 国旗データ/画像を変更した際に scripts/generate_flag_hashes.py の再実行を
+    # 忘れると起動時のハッシュと乖離するため、ここで検知する。
+    flags = load_flags()
+    assert load_hashes() == compute_hashes(flags)

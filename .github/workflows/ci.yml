@@ -24,6 +24,9 @@ jobs:
       - name: Generate flag PNGs from SVG sources
         run: uv run python scripts/generate_flag_pngs.py
 
+      - name: Generate flag pHashes from PNGs
+        run: uv run python scripts/generate_flag_hashes.py
+
       - name: Lint (ruff)
         run: |
           if find . -name '*.py' -not -path './.git/*' | grep -q .; then

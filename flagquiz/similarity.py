@@ -1,7 +1,13 @@
+import json
+from pathlib import Path
+
 import imagehash
 from PIL import Image
 
 from flagquiz.flags import Flag
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+HASHES_JSON_PATH = BASE_DIR / "data" / "flag_hashes.json"
 
 
 def compute_hashes(flags: list[Flag]) -> dict[str, imagehash.ImageHash]:
@@ -10,6 +16,12 @@ def compute_hashes(flags: list[Flag]) -> dict[str, imagehash.ImageHash]:
         with Image.open(flag.image_path) as img:
             hashes[flag.code] = imagehash.phash(img)
     return hashes
+
+
+def load_hashes(json_path: Path = HASHES_JSON_PATH) -> dict[str, imagehash.ImageHash]:
+    with open(json_path, encoding="utf-8") as f:
+        data = json.load(f)
+    return {code: imagehash.hex_to_hash(hex_str) for code, hex_str in data.items()}
 
 
 def distance(hash_a: imagehash.ImageHash, hash_b: imagehash.ImageHash) -> int:

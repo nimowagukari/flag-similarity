@@ -9,7 +9,7 @@ from flask import Flask, abort, g, render_template, request, session
 from flagquiz.crypto import build_fernet
 from flagquiz.flags import find_flag, get_flag, load_flags
 from flagquiz.question import DIFFICULTY_BANDS, generate_question
-from flagquiz.similarity import compute_hashes
+from flagquiz.similarity import load_hashes
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key")
@@ -19,7 +19,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 FLAGS = load_flags()
-HASHES = compute_hashes(FLAGS)
+HASHES = load_hashes()
 
 DEFAULT_DIFFICULTY = "normal"
 
