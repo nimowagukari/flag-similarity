@@ -3,7 +3,7 @@ from flagquiz.flags import find_flag, get_flag, load_flags
 
 def test_load_flags_returns_all_entries():
     flags = load_flags()
-    assert len(flags) == 50
+    assert len(flags) == 255
 
 
 def test_no_duplicate_codes():
