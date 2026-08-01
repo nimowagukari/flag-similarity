@@ -2,7 +2,10 @@
 
 flag-similarity を AWS Lambda（コンテナイメージ + [Lambda Web Adapter](https://github.com/aws/aws-lambda-web-adapter)）+ API Gateway (HTTP API) で動かすためのTerraform一式。
 
-背景・全体方針は [../SPEC.md](../SPEC.md) の「本番リリース計画」を参照。
+現在の構成は [../SPEC.md](../SPEC.md) の「本番インフラ」を参照。背景・経緯は
+[../docs/adr/](../docs/adr/README.md) のADR-0005（本番リリース方式の決定）・
+ADR-0008（S3ネイティブロック）・ADR-0009（IAM OIDCプロバイダの管理外化）・
+ADR-0011（API Gatewayカスタムドメイン）・ADR-0018（レート制限）を参照。
 
 ## 構成
 
@@ -34,7 +37,7 @@ ACM証明書の発行・DNS検証、および公開後のDNSレコード（Aレ�
 ## 前提条件
 
 - state保存先のS3バケットが**作成済みで、アクセスできる**こと（バケット自体の作成はこのTerraformの管理対象外。別途用意する）
-- Terraform 1.10+ の [S3ネイティブロック機能](https://developer.hashicorp.com/terraform/language/backend/s3#state-locking) (`use_lockfile`) を使うため、DynamoDBのロックテーブルは不要（SPEC.mdの当初案ではDynamoDBロックを想定していたが、Terraformのバージョンアップにより不要と判断し簡略化した）
+- Terraform 1.10+ の [S3ネイティブロック機能](https://developer.hashicorp.com/terraform/language/backend/s3#state-locking) (`use_lockfile`) を使うため、DynamoDBのロックテーブルは不要（当初案ではDynamoDBロックを想定していたが、Terraformのバージョンアップにより不要と判断し簡略化した。経緯は[ADR-0008](../docs/adr/0008-s3-native-lock.md)参照）
 - GitHub Actions用のIAM OIDCプロバイダ（`token.actions.githubusercontent.com`）が**作成済み**であること。IAM OIDCプロバイダはAWSアカウント内でURLごとに1つしか作成できないため、他のstack/リポジトリと衝突しないようこのTerraformでは作成せず、既存のものを`github_oidc_provider_arn`変数で参照する方式にしている。まだ存在しない場合は事前に作成する:
   ```sh
   aws iam create-open-id-connect-provider \
