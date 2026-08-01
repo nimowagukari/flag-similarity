@@ -20,5 +20,29 @@
       "Bash(wget :*)"
     ]
   },
-  "plansDirectory": ".claude/plans"
+  "plansDirectory": ".claude/plans",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/inject-spec.sh",
+            "statusMessage": "Loading SPEC.md..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/check-spec-updated.sh",
+            "statusMessage": "Checking SPEC.md/docs/adr for updates..."
+          }
+        ]
+      }
+    ]
+  }
 }
