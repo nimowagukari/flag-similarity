@@ -29,3 +29,6 @@ data/flag_hashes.json
 
 # Claude Code local settings (personal, not shared)
 .claude/settings.local.json
+
+# Claude Code plans (一時的な作業計画のため管理対象外)
+.claude/plans/
