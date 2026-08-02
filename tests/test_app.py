@@ -1,3 +1,6 @@
+import json
+import logging
+
 import pytest
 
 from app import FERNET, app
@@ -35,6 +38,34 @@ def test_answer_with_wrong_choice_shows_incorrect_message(client):
     resp = client.post("/answer", data={"choice": wrong_code})
     assert resp.status_code == 200
     assert "不正解".encode() in resp.data
+
+
+def test_answer_logs_difficulty_and_correctness(client, caplog):
+    client.get("/")
+    with client.session_transaction() as sess:
+        correct_code = FERNET.decrypt(sess["correct_token"].encode()).decode()
+
+    with caplog.at_level(logging.INFO, logger="app"):
+        client.post("/answer", data={"choice": correct_code})
+
+    payloads = [json.loads(r.message) for r in caplog.records if r.name == "app"]
+    answer_log = next(p for p in payloads if p["path"] == "/answer")
+    assert answer_log["difficulty"] == "normal"
+    assert answer_log["is_correct"] is True
+
+
+def test_answer_logs_incorrect_choice(client, caplog):
+    client.get("/")
+    with client.session_transaction() as sess:
+        correct_code = FERNET.decrypt(sess["correct_token"].encode()).decode()
+
+    wrong_code = "jp" if correct_code != "jp" else "us"
+    with caplog.at_level(logging.INFO, logger="app"):
+        client.post("/answer", data={"choice": wrong_code})
+
+    payloads = [json.loads(r.message) for r in caplog.records if r.name == "app"]
+    answer_log = next(p for p in payloads if p["path"] == "/answer")
+    assert answer_log["is_correct"] is False
 
 
 def test_answer_with_unknown_choice_code_is_treated_as_incorrect(client):

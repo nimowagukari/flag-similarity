@@ -32,16 +32,14 @@ def _start_timer():
 @app.after_request
 def _log_request(response):
     duration_ms = (time.perf_counter() - g.start_time) * 1000
-    logger.info(
-        json.dumps(
-            {
-                "path": request.path,
-                "method": request.method,
-                "status": response.status_code,
-                "duration_ms": round(duration_ms, 1),
-            }
-        )
-    )
+    payload = {
+        "path": request.path,
+        "method": request.method,
+        "status": response.status_code,
+        "duration_ms": round(duration_ms, 1),
+    }
+    payload.update(g.get("answer_log_fields", {}))
+    logger.info(json.dumps(payload))
     return response
 
 
@@ -88,6 +86,8 @@ def answer():
     correct_flag = get_flag(correct_code, FLAGS)
     selected_flag = find_flag(selected_code, FLAGS)
     is_correct = selected_flag is not None and selected_code == correct_code
+
+    g.answer_log_fields = {"difficulty": difficulty, "is_correct": is_correct}
 
     return render_template(
         "result.html",

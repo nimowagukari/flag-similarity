@@ -51,7 +51,9 @@ Record) として記録している。本ファイルは現在の仕様のみを
   保持する。`SECRET_KEY`環境変数からFernet鍵を導出（ローカル/テストは`dev-secret-key`に
   フォールバック）
 - **ログ**: `before_request`/`after_request`で`path`/`method`/`status`/`duration_ms`のJSON
-  構造化ログを出力（CloudWatch Logsでの応答時間追跡用）
+  構造化ログを出力（CloudWatch Logsでの応答時間追跡用）。`POST /answer`時は`difficulty`/
+  `is_correct`も追加し、難易度別の出題頻度・正答率をCloudWatch Logs Insightsで分析できる
+  ようにしている
 
 ## ディレクトリ構成
 
@@ -103,6 +105,7 @@ lint(`ruff check .`)/test(`python -m pytest`)を自動実行。
 | CI/CD（インフラ） | Terraformは手動apply（devcontainer内でAWS SSO一時トークンを使用） |
 | 認証 | GitHub Actions→AWSはOIDC（長期アクセスキー不使用）。IAM OIDCプロバイダ自体はこのTerraformの管理対象外で、既存プロバイダのARNを変数で受け取る |
 | 監視 | CloudWatch Alarm・AWS Budgetは別リポジトリで整備済み（本リポジトリのTerraform管理対象外） |
+| ログ | アプリログ: `/aws/lambda/${project_name}`（Lambdaランタイム経由）。API Gatewayアクセスログ: `/aws/apigateway/${project_name}`（ともにretention 14日）。いずれもCloudWatch Logs Insightsでのアドホック分析用で、常設ダッシュボード・アラートは対象外（下記「監視」欄参照）。API GatewayのCloudWatch Logsロール（アカウント単位の設定）は本リポジトリの管理対象外で、社内共通基盤用の別Terraformリポジトリで管理している（IAM OIDCプロバイダと同じ考え方） |
 
 ## 既知の論点
 

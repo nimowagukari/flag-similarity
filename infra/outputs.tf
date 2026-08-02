@@ -27,3 +27,8 @@ output "github_actions_deploy_role_arn" {
   description = "GitHub ActionsのOIDCデプロイで assume するIAMロールARN(deploy.ymlのrole-to-assumeに設定)"
   value       = aws_iam_role.github_actions_deploy.arn
 }
+
+output "api_gateway_access_log_group_name" {
+  description = "API GatewayアクセスログのCloudWatch Logsロググループ名(Logs Insightsでのクエリ対象)"
+  value       = aws_cloudwatch_log_group.api_gateway_access.name
+}

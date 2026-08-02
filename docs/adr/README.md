@@ -27,3 +27,4 @@
 | [0018](0018-api-gateway-rate-limit.md) | API Gatewayレート制限の追加とLambda reserved_concurrency引き上げ | Accepted |
 | [0019](0019-precompute-phash.md) | pHashの事前計算化 | Accepted（コミット対象化は0020で撤回） |
 | [0020](0020-flag-hashes-not-committed.md) | 事前計算済みハッシュのコミット対象化を撤回 | Accepted |
+| [0021](0021-api-gateway-access-log.md) | API Gatewayアクセスログ有効化とアプリログの拡充 | Accepted |

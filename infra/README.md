@@ -5,7 +5,8 @@ flag-similarity を AWS Lambda（コンテナイメージ + [Lambda Web Adapter]
 現在の構成は [../SPEC.md](../SPEC.md) の「本番インフラ」を参照。背景・経緯は
 [../docs/adr/](../docs/adr/README.md) のADR-0005（本番リリース方式の決定）・
 ADR-0008（S3ネイティブロック）・ADR-0009（IAM OIDCプロバイダの管理外化）・
-ADR-0011（API Gatewayカスタムドメイン）・ADR-0018（レート制限）を参照。
+ADR-0011（API Gatewayカスタムドメイン）・ADR-0018（レート制限）・
+ADR-0021（アクセスログ有効化）を参照。
 
 ## 構成
 
@@ -16,7 +17,7 @@ ADR-0011（API Gatewayカスタムドメイン）・ADR-0018（レート制限�
 | `provider.tf` | AWSプロバイダ、default_tags |
 | `ecr.tf` | アプリのコンテナイメージ用ECRリポジトリ・ライフサイクルポリシー |
 | `lambda.tf` | Lambda関数(container image, arm64)・ロググループ |
-| `api_gateway.tf` | API Gateway (HTTP API) + Lambda統合、カスタムドメイン(`domain_name`設定時のみACM証明書・Route53レコードを作成) |
+| `api_gateway.tf` | API Gateway (HTTP API) + Lambda統合、アクセスログ用ロググループ、カスタムドメイン(`domain_name`設定時のみACM証明書・Route53レコードを作成) |
 | `iam.tf` | Lambda実行ロール、GitHub Actionsデプロイロール（OIDCプロバイダ自体はこのTerraformの管理対象外。下記「前提条件」参照） |
 | `outputs.tf` | API GatewayのURLなど、apply後に必要な値 |
 
@@ -46,6 +47,7 @@ ACM証明書の発行・DNS検証、および公開後のDNSレコード（Aレ�
     --thumbprint-list 1c58a3a8518e8759bf075b76b750d4f2df264fcd
   ```
   既に存在するかどうかは `aws iam list-open-id-connect-providers` で確認できる。thumbprintの値については[GitHubのドキュメント](https://docs.github.com/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect)を参照。
+- API GatewayのCloudWatch Logsロール（アカウント設定、`aws_api_gateway_account`）が**設定済み**であること。API Gatewayがアクセスログ(`api_gateway.tf`の`access_log_settings`)をCloudWatch Logsに書き込むには、GitHub OIDCプロバイダと同様にアカウント/リージョンにつき1つだけ存在するこの設定が必要だが、このAWSアカウント共通の設定として社内共通基盤用の別Terraformリポジトリ側で管理しているため、このTerraformでは作成しない。未設定のままだと`terraform apply`自体は成功するが、アクセスログがサイレントに出力されない点に注意（該当リポジトリ側のapply状況が不明な場合は、AWSコンソールのAPI Gateway「設定」からCloudWatchログの ロールARNが設定されているか確認する）。
 
 ## セットアップ手順
 
@@ -87,14 +89,49 @@ terraform apply
 ## apply後
 
 ```sh
-terraform output api_endpoint                    # アプリの公開URL(execute-apiのデフォルトエンドポイント)
-terraform output custom_domain_url               # カスタムドメイン設定時の公開URL(未設定ならnull)
-terraform output github_actions_deploy_role_arn  # deploy.yml の role-to-assume に設定
+terraform output api_endpoint                        # アプリの公開URL(execute-apiのデフォルトエンドポイント)
+terraform output custom_domain_url                   # カスタムドメイン設定時の公開URL(未設定ならnull)
+terraform output github_actions_deploy_role_arn      # deploy.yml の role-to-assume に設定
+terraform output api_gateway_access_log_group_name   # アクセスログのロググループ名(下記「アクセスログの確認方法」参照)
+```
+
+## アクセスログの確認方法
+
+`terraform output api_gateway_access_log_group_name` / Lambdaの`/aws/lambda/${project_name}`
+の各ロググループに対して、CloudWatch Logs Insightsでアドホックにクエリできる。常設の
+ダッシュボードは作らない方針（ADR-0007/ADR-0021）のため、必要な時に以下のようなクエリを
+都度実行する想定。
+
+### 難易度別の出題頻度・正答率（アプリログ `/aws/lambda/${project_name}` 対象）
+
+```
+fields @timestamp, difficulty, is_correct
+| filter path = "/answer"
+| stats count(*) as attempts, sum(is_correct) as correct_count by difficulty
+| display difficulty, attempts, correct_count, correct_count / attempts as accuracy
+```
+
+※ `is_correct`はJSONの真偽値。`sum()`でtrue/falseがそのまま1/0として集計されない場合は、
+`filter is_correct` + `stats count()` を難易度ごとに分けて実行する代替クエリを使う。
+
+### ルート別アクセス数・レイテンシ傾向（API Gatewayアクセスログ対象）
+
+```
+fields @timestamp, routeKey, status, responseLatency
+| stats count(*) as requests, avg(responseLatency) as avg_latency_ms by routeKey, bin(1h)
+```
+
+### 概算ユニークアクセス数（同一IPからの連続アクセスの多寡の把握。個人特定目的ではない）
+
+```
+fields ip
+| stats count_distinct(ip) as unique_ips by bin(1d)
 ```
 
 ## 注意事項
 
 - **GitHub OIDCプロバイダはこのTerraformの管理対象外**: 「前提条件」節の通り、作成済みのプロバイダのARNを`github_oidc_provider_arn`変数で渡す方式にしている（AWSアカウント内で1つしか作成できないため、他stackとの衝突を避ける目的）。
+- **API GatewayのCloudWatch Logsロールもこのterraformの管理対象外**: 「前提条件」節の通り、社内共通基盤用の別Terraformリポジトリ側で管理している。未設定のまま`api_gateway.tf`の`access_log_settings`をapplyしても構文エラーにはならず、アクセスログがサイレントに出力されないだけなので気づきにくい点に注意。
 - **Reserved Concurrency**: `lambda.tf`に`reserved_concurrent_executions = 20`とハードコードしている。これがアプリ全体の同時実行数上限＝コスト上限。API Gatewayのthrottling_burst_limit（`api_gateway.tf`、現在20）と揃えているため、両方を変更する場合はセットで見直す。
 - **API Gatewayのレート制限**: `api_gateway.tf`の`aws_apigatewayv2_stage.default.default_route_settings`で`throttling_rate_limit = 10` / `throttling_burst_limit = 20`を設定済み。宣伝等による大量アクセス時のコスト爆発を防ぐための予防的コントロール。
 - **監視・通知は未実装**: CloudWatch Alarm・SNS通知・AWS Budgetは今回のスコープ外。リリース後に必要になった時点で追加する。

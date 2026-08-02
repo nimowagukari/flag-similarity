@@ -22,6 +22,15 @@ resource "aws_apigatewayv2_route" "default" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
 }
 
+# API Gatewayアクセスログ専用のロググループ。アプリケーションログ(lambda.tfの
+# /aws/lambda/${var.project_name})とは別グループにし、"誰が/いつ/どのルートに
+# 何回アクセスしたか"というトラフィック傾向の分析をアプリログと分離する。
+# retention_in_daysはlambda.tfのアプリ用ロググループと同じ14日に揃えている。
+resource "aws_cloudwatch_log_group" "api_gateway_access" {
+  name              = "/aws/apigateway/${var.project_name}"
+  retention_in_days = 14
+}
+
 resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.app.id
   name        = "$default"
@@ -32,6 +41,25 @@ resource "aws_apigatewayv2_stage" "default" {
   default_route_settings {
     throttling_rate_limit  = 10
     throttling_burst_limit = 20
+  }
+
+  # アクセスログ(トラフィック分析用)。API GatewayがCloudWatch Logsに書き込むには
+  # アカウント単位のCloudWatch Logsロール設定(aws_api_gateway_account)が別途必要だが、
+  # これはこのAWSアカウント共通の設定として他のTerraformリポジトリ側で管理しているため
+  # このリポジトリでは作らない(github_oidc_provider_arnと同じ、外部管理の考え方)。
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api_gateway_access.arn
+    format = jsonencode({
+      requestId               = "$context.requestId"
+      ip                      = "$context.identity.sourceIp"
+      requestTime             = "$context.requestTime"
+      httpMethod              = "$context.httpMethod"
+      routeKey                = "$context.routeKey"
+      status                  = "$context.status"
+      responseLength          = "$context.responseLength"
+      integrationErrorMessage = "$context.integrationErrorMessage"
+      responseLatency         = "$context.responseLatency"
+    })
   }
 }
 
