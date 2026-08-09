@@ -8,6 +8,14 @@ def test_distance_between_identical_image_is_zero():
     assert distance(hashes["jp"], hashes["jp"]) == 0
 
 
+def test_distance_returns_a_native_int():
+    # ImageHash.__sub__はnumpy.int64を返すため、distance()内でintに変換している。
+    # json.dumps()できずTursoHistoryStore.save_answerでサイレントに失敗していた回帰テスト。
+    flags = load_flags()
+    hashes = compute_hashes(flags)
+    assert type(distance(hashes["jp"], hashes["us"])) is int
+
+
 def test_similar_flags_are_closer_than_dissimilar_flags():
     # id (Indonesia: 赤白の横二色旗) と pl (Poland: 白赤の横二色旗) は構図が近く、
     # sa (Saudi Arabia: 緑地に文字と剣) とは構図が大きく異なる。

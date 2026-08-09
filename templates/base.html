@@ -12,9 +12,15 @@
     .difficulty-nav a.current { font-weight: bold; text-decoration: none; }
     .result-correct { color: #2a7a2a; }
     .result-incorrect { color: #b02a2a; }
+    .global-nav { margin-bottom: 16px; font-size: 0.9rem; }
+    .history-list { list-style: none; padding: 0; text-align: left; }
+    .history-list li { border: 1px solid #ccc; border-radius: 4px; padding: 8px 12px; margin: 8px 0; }
   </style>
 </head>
 <body>
+  <nav class="global-nav">
+    <a href="{{ url_for('index') }}">クイズ</a> | <a href="{{ url_for('history') }}">回答履歴</a>
+  </nav>
   {% block content %}{% endblock %}
 </body>
 </html>

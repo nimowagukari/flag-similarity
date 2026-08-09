@@ -32,3 +32,16 @@ variable "acm_certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "turso_database_url" {
+  description = "回答履歴の永続化に使うTurso(libSQL)データベースのURL(libsql://<db>-<org>.turso.io形式)。DB自体の作成・トークン発行はこのTerraformの管理対象外(turso CLIで事前作成。README.md参照)。空文字のままだとアプリはインメモリ実装にフォールバックし、Lambdaインスタンスごとに履歴が分断され実運用に耐えないため、本番では必ず設定すること"
+  type        = string
+  default     = ""
+}
+
+variable "turso_auth_token" {
+  description = "turso_database_url で指定したTursoデータベースへのアクセストークン(`turso db tokens create`で発行)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

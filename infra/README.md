@@ -6,14 +6,14 @@ flag-similarity を AWS Lambda（コンテナイメージ + [Lambda Web Adapter]
 [../docs/adr/](../docs/adr/README.md) のADR-0005（本番リリース方式の決定）・
 ADR-0008（S3ネイティブロック）・ADR-0009（IAM OIDCプロバイダの管理外化）・
 ADR-0011（API Gatewayカスタムドメイン）・ADR-0018（レート制限）・
-ADR-0021（アクセスログ有効化）を参照。
+ADR-0021（アクセスログ有効化）・ADR-0022（回答履歴のTurso永続化）を参照。
 
 ## 構成
 
 | ファイル | 内容 |
 | --- | --- |
 | `versions.tf` | Terraform/プロバイダバージョン、S3バックエンド宣言（値は空。initで注入） |
-| `variables.tf` | `aws_region` / `project_name` / `github_repository` / `github_oidc_provider_arn` / `domain_name` / `acm_certificate_arn` のみ変数化。それ以外の設定値（メモリサイズ、Reserved Concurrencyなど）は各`.tf`にハードコード（変更したい場合はコードを直接編集する） |
+| `variables.tf` | `aws_region` / `project_name` / `github_repository` / `github_oidc_provider_arn` / `domain_name` / `acm_certificate_arn` / `turso_database_url` / `turso_auth_token` のみ変数化。それ以外の設定値（メモリサイズ、Reserved Concurrencyなど）は各`.tf`にハードコード（変更したい場合はコードを直接編集する） |
 | `provider.tf` | AWSプロバイダ、default_tags |
 | `ecr.tf` | アプリのコンテナイメージ用ECRリポジトリ・ライフサイクルポリシー |
 | `lambda.tf` | Lambda関数(container image, arm64)・ロググループ |
@@ -34,6 +34,28 @@ ACM証明書の発行・DNS検証、および公開後のDNSレコード（Aレ�
 1. 使うドメインに対して、API Gatewayと同じリージョン（`ap-northeast-1`）でACM証明書をDNS検証まで済ませ、そのARNを`acm_certificate_arn`に設定する
 2. `domain_name` / `acm_certificate_arn` を設定して`terraform apply`
 3. `terraform output custom_domain_target` / `terraform output custom_domain_hosted_zone_id` の値を使い、DNS側（Route53等）で`domain_name`のAliasレコード（Aレコード）を作成する
+
+### 回答履歴の永続化（Turso）
+
+回答履歴（`GET /history`で閲覧できる出題・選択肢・回答の履歴）はTurso（libSQL/SQLite互換の
+マネージドDB）に保存する（経緯は[ADR-0022](../docs/adr/0022-persist-answer-history-with-turso.md)
+参照）。データベース自体の作成・トークン発行はこのTerraformの管理対象外（`github_oidc_provider_arn`
+と同じ考え方）で、[Turso CLI](https://docs.turso.tech/cli/installation)で事前に作成する:
+
+```sh
+curl -sSfL https://get.tur.so/install.sh | bash
+turso auth login
+turso db create flag-similarity
+turso db show flag-similarity --url           # → turso_database_url に設定
+turso db tokens create flag-similarity        # → turso_auth_token に設定
+```
+
+`users`/`answers`テーブル自体はアプリ起動時に`CREATE TABLE IF NOT EXISTS`で自動作成される
+（マイグレーション未整備。将来列を追加・変更したい場合は`turso db shell flag-similarity`で
+手動`ALTER TABLE`を実行する）。`turso_database_url`/`turso_auth_token`を空文字のままにすると
+アプリはインメモリ実装にフォールバックする。ローカル開発では問題ないが、本番でこの状態のまま
+にするとLambdaインスタンスごとに履歴が分断され実運用に耐えないため、本番デプロイ前に必ず
+設定すること。
 
 ## 前提条件
 
@@ -136,3 +158,4 @@ fields ip
 - **API Gatewayのレート制限**: `api_gateway.tf`の`aws_apigatewayv2_stage.default.default_route_settings`で`throttling_rate_limit = 10` / `throttling_burst_limit = 20`を設定済み。宣伝等による大量アクセス時のコスト爆発を防ぐための予防的コントロール。
 - **監視・通知は未実装**: CloudWatch Alarm・SNS通知・AWS Budgetは今回のスコープ外。リリース後に必要になった時点で追加する。
 - **カスタムドメインは任意**: `domain_name`が空文字の間はACM証明書・Route53レコードは一切作成されない。ドメイン取得後に`domain_name`/`route53_zone_id`をセットして再applyすれば有効になる。
+- **Turso（回答履歴の永続化）はこのTerraformの管理対象外**: データベース作成・トークン発行は「回答履歴の永続化（Turso）」節の通り`turso` CLIで事前に行う。`turso_database_url`/`turso_auth_token`が空文字のままだと`terraform apply`自体は成功するが、アプリはインメモリ実装にフォールバックし本番でも履歴がLambdaインスタンスごとに分断される点に注意（API GatewayのCloudWatch Logsロールと同様、気づきにくい「サイレントな機能低下」パターン）。

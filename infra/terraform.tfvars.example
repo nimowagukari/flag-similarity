@@ -14,3 +14,15 @@ github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.action
 # レコード作成はこのTerraformの管理対象外)。
 domain_name         = ""
 acm_certificate_arn = ""
+
+# 回答履歴の永続化にTursoを使う(手順はREADME.md参照)。空文字のままだと本番でも
+# インメモリ実装にフォールバックし、Lambdaインスタンスごとに履歴が分断され実運用に
+# 耐えないため、本番では必ず設定すること。
+#
+# turso_database_url は `turso db show flag-similarity --url` の出力をそのまま使う
+# (scheme込みの "libsql://" 形式。"https://" ではない点に注意)。
+# 例: turso_database_url = "libsql://flag-similarity-yourorg.turso.io"
+#
+# turso_auth_token は `turso db tokens create flag-similarity` の出力(JWT文字列)をそのまま使う。
+turso_database_url = ""
+turso_auth_token   = ""

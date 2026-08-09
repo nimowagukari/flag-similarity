@@ -25,7 +25,9 @@ def load_hashes(json_path: Path = HASHES_JSON_PATH) -> dict[str, imagehash.Image
 
 
 def distance(hash_a: imagehash.ImageHash, hash_b: imagehash.ImageHash) -> int:
-    return hash_a - hash_b
+    # ImageHash.__sub__はnumpy.int64を返すため、素のintに変換する。
+    # (JSON化できずTursoHistoryStore.save_answerで例外になっていた。flagquiz/history.py参照)
+    return int(hash_a - hash_b)
 
 
 def ranked_by_similarity(code: str, hashes: dict[str, imagehash.ImageHash]) -> list[str]:

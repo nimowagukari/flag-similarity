@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from app import FERNET, app
+from app import FERNET, HISTORY, app
 
 
 @pytest.fixture
@@ -86,3 +86,56 @@ def test_session_cookie_does_not_expose_plaintext_answer(client):
     cookie_value = set_cookie.split(";", 1)[0].split("=", 1)[1]
     assert correct_code not in cookie_value
     assert "correct_code" not in cookie_value
+
+
+def test_index_stores_choices_and_asked_at_in_session(client):
+    client.get("/")
+    with client.session_transaction() as sess:
+        assert len(sess["choices"]) == 4
+        assert sess["asked_at"]
+
+
+def test_user_id_persists_across_requests(client):
+    client.get("/")
+    with client.session_transaction() as sess:
+        user_id_1 = sess["user_id"]
+
+    client.get("/")
+    with client.session_transaction() as sess:
+        user_id_2 = sess["user_id"]
+
+    assert user_id_1 == user_id_2
+
+
+def test_answer_saves_history_record(client):
+    client.get("/")
+    with client.session_transaction() as sess:
+        correct_code = FERNET.decrypt(sess["correct_token"].encode()).decode()
+        user_id = sess["user_id"]
+
+    client.post("/answer", data={"choice": correct_code})
+
+    entries = HISTORY.recent_answers(user_id)
+    assert len(entries) == 1
+    assert entries[0].correct_code == correct_code
+    assert entries[0].selected_code == correct_code
+    assert entries[0].is_correct is True
+    assert len(entries[0].choices) == 4
+
+
+def test_history_route_is_empty_for_new_client(client):
+    resp = client.get("/history")
+    assert resp.status_code == 200
+    assert "まだ回答履歴がありません".encode() in resp.data
+
+
+def test_history_route_shows_recent_answer(client):
+    client.get("/")
+    with client.session_transaction() as sess:
+        correct_code = FERNET.decrypt(sess["correct_token"].encode()).decode()
+
+    client.post("/answer", data={"choice": correct_code})
+
+    resp = client.get("/history")
+    assert resp.status_code == 200
+    assert "まだ回答履歴がありません".encode() not in resp.data

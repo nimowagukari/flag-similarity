@@ -28,7 +28,9 @@ resource "aws_lambda_function" "app" {
 
   environment {
     variables = {
-      SECRET_KEY = random_password.flask_secret_key.result
+      SECRET_KEY         = random_password.flask_secret_key.result
+      TURSO_DATABASE_URL = var.turso_database_url
+      TURSO_AUTH_TOKEN   = var.turso_auth_token
     }
   }
 

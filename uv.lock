@@ -227,6 +227,7 @@ dependencies = [
     { name = "gunicorn" },
     { name = "imagehash" },
     { name = "pillow" },
+    { name = "turso-serverless" },
 ]
 
 [package.dev-dependencies]
@@ -243,6 +244,7 @@ requires-dist = [
     { name = "gunicorn" },
     { name = "imagehash" },
     { name = "pillow" },
+    { name = "turso-serverless", specifier = ">=0.1.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -700,6 +702,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a3/ae/2ca4913e5c0f09781d75482874c3a95db9105462a92ddd303c7d285d3df2/tinycss2-1.5.1.tar.gz", hash = "sha256:d339d2b616ba90ccce58da8495a78f46e55d4d25f9fd71dfd526f07e7d53f957", size = 88195, upload-time = "2025-11-23T10:29:10.082Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/45/c7b5c3168458db837e8ceab06dc77824e18202679d0463f0e8f002143a97/tinycss2-1.5.1-py3-none-any.whl", hash = "sha256:3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661", size = 28404, upload-time = "2025-11-23T10:29:08.676Z" },
+]
+
+[[package]]
+name = "turso-serverless"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/8b/d7/81399012ea295f21e9dd8e35b6de5630c4f98be9edaf222de754c5ee2581/turso_serverless-0.1.0.tar.gz", hash = "sha256:36fdcc55b7f88e270a014e418c6220bb9f48da5087469f3dfacc68e56be05509", size = 15547, upload-time = "2026-07-27T07:16:49.747Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3e/c4/f49cec34e7924cabae06da5548153aeb7278f2f73ad995d1435ec98e4b22/turso_serverless-0.1.0-py3-none-any.whl", hash = "sha256:6a45e7f7c66ed5831f940bf40c45c02f1a0021be102bd9abff8e5899fa79c107", size = 12433, upload-time = "2026-07-27T07:16:48.54Z" },
 ]
 
 [[package]]

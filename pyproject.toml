@@ -9,6 +9,7 @@ dependencies = [
     "imagehash",
     "gunicorn",
     "cryptography>=49.0.0",
+    "turso-serverless>=0.1.0",
 ]
 
 [dependency-groups]

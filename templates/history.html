@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>回答履歴</h1>
+
+  {% if not view_entries %}
+    <p>まだ回答履歴がありません。</p>
+  {% endif %}
+
+  <ul class="history-list">
+    {% for v in view_entries %}
+      <li class="{{ 'result-correct' if v.entry.is_correct else 'result-incorrect' }}">
+        <p>{{ v.entry.answered_at.strftime('%Y-%m-%d %H:%M') }} / 難易度: {{ v.entry.difficulty }}</p>
+        <p>
+          正解: {{ v.correct_flag.name_ja }}（{{ v.correct_flag.name_en }}） /
+          回答: {{ v.selected_flag.name_ja if v.selected_flag else '不明な選択肢' }}
+        </p>
+        <details>
+          <summary>提示された4択</summary>
+          <ul>
+            {% for flag, choice in v.choice_flags %}
+              <li>
+                {{ flag.name_ja if flag else choice.code }}（pHash距離: {{ choice.phash_distance }}）
+                {% if choice.is_correct %}★正解{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <p><a href="{{ url_for('index') }}">クイズに戻る</a></p>
+{% endblock %}

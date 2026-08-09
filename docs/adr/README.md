@@ -28,3 +28,4 @@
 | [0019](0019-precompute-phash.md) | pHashの事前計算化 | Accepted（コミット対象化は0020で撤回） |
 | [0020](0020-flag-hashes-not-committed.md) | 事前計算済みハッシュのコミット対象化を撤回 | Accepted |
 | [0021](0021-api-gateway-access-log.md) | API Gatewayアクセスログ有効化とアプリログの拡充 | Accepted |
+| [0022](0022-persist-answer-history-with-turso.md) | 回答履歴のTurso永続化と「共有ストアは避ける」方針の転換 | Accepted |
