@@ -21,7 +21,7 @@ ADR-0021（アクセスログ有効化）・ADR-0022（回答履歴のTurso永�
 | `iam.tf` | Lambda実行ロール、GitHub Actionsデプロイロール（OIDCプロバイダ自体はこのTerraformの管理対象外。下記「前提条件」参照） |
 | `outputs.tf` | API GatewayのURLなど、apply後に必要な値 |
 
-まずは動くものをリリースすることを優先し、CloudWatch Dashboard/Alarm・SNS通知・AWS Budgetなどの監視系リソースは今回のスコープから外している（リリース後に必要になったら追加する）。
+CloudWatch Alarm・AWS Budgetは別リポジトリで管理しており、このTerraformの管理対象外（経緯は[ADR-0007](../docs/adr/0007-remove-monitoring-for-now.md)参照）。
 
 このリポジトリをフォークして自分のAWSアカウントにデプロイする場合は、`project_name` / `github_repository` / `github_oidc_provider_arn` を必ず自分の値に変更してください（ECRリポジトリ名やLambda関数名の衝突回避、OIDCの信頼範囲を自分のリポジトリに限定するため）。それ以外の値（メモリサイズ・タイムアウト・Reserved Concurrencyなど）を変えたい場合は、該当する`.tf`ファイルを直接編集する。
 
@@ -156,6 +156,6 @@ fields ip
 - **API GatewayのCloudWatch Logsロールもこのterraformの管理対象外**: 「前提条件」節の通り、社内共通基盤用の別Terraformリポジトリ側で管理している。未設定のまま`api_gateway.tf`の`access_log_settings`をapplyしても構文エラーにはならず、アクセスログがサイレントに出力されないだけなので気づきにくい点に注意。
 - **Reserved Concurrency**: `lambda.tf`に`reserved_concurrent_executions = 20`とハードコードしている。これがアプリ全体の同時実行数上限＝コスト上限。API Gatewayのthrottling_burst_limit（`api_gateway.tf`、現在20）と揃えているため、両方を変更する場合はセットで見直す。
 - **API Gatewayのレート制限**: `api_gateway.tf`の`aws_apigatewayv2_stage.default.default_route_settings`で`throttling_rate_limit = 10` / `throttling_burst_limit = 20`を設定済み。宣伝等による大量アクセス時のコスト爆発を防ぐための予防的コントロール。
-- **監視・通知は未実装**: CloudWatch Alarm・SNS通知・AWS Budgetは今回のスコープ外。リリース後に必要になった時点で追加する。
+- **監視はこのTerraformの管理対象外**: CloudWatch Alarm・AWS Budgetは別リポジトリで整備済み。重複して作成しないよう注意。
 - **カスタムドメインは任意**: `domain_name`が空文字の間はACM証明書・Route53レコードは一切作成されない。ドメイン取得後に`domain_name`/`route53_zone_id`をセットして再applyすれば有効になる。
 - **Turso（回答履歴の永続化）はこのTerraformの管理対象外**: データベース作成・トークン発行は「回答履歴の永続化（Turso）」節の通り`turso` CLIで事前に行う。`turso_database_url`/`turso_auth_token`が空文字のままだと`terraform apply`自体は成功するが、アプリはインメモリ実装にフォールバックし本番でも履歴がLambdaインスタンスごとに分断される点に注意（API GatewayのCloudWatch Logsロールと同様、気づきにくい「サイレントな機能低下」パターン）。
